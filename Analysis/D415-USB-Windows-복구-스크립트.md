@@ -9,7 +9,7 @@ Windows에서 Intel RealSense **D415** USB 연결 문제를 진단·복구하기
 
 | 스크립트 | 역할 |
 |----------|------|
-| [`scripts/reset-usb-root-hub.ps1`](../scripts/reset-usb-root-hub.ps1) | USB Root Hub `pnputil /restart-device` (관리자) |
+| [`scripts/reset-usb-root-hub.ps1`](../scripts/reset-usb-root-hub.ps1) | USB Root Hub `pnputil /restart-device` (관리자). Python·추가 모듈 불필요 |
 | [`scripts/restart-realsense-d415-instanceid.ps1`](../scripts/restart-realsense-d415-instanceid.ps1) | D415 **InstanceId** 조회 + PnP Disable/Enable |
 | [`scripts/recover-realsense-d415.ps1`](../scripts/recover-realsense-d415.ps1) | **상태 검사 후 자동 복구** (아래 흐름) |
 | [`scripts/realsense-d415-pnp-lib.ps1`](../scripts/realsense-d415-pnp-lib.ps1) | D415 PnP 탐색·그룹화 공통 함수 |
@@ -59,6 +59,17 @@ cd scripts
 - RGB: `...\&MI_03\...`
 
 PnP 재시작 순서: **Disable** MI_00 → MI_03 → Composite → **Enable** Composite → MI_00 → MI_03
+
+---
+
+## reset-usb-root-hub 의존성
+
+`reset-usb-root-hub.ps1`은 **Python 설치와 추가 모듈 설치가 필요 없습니다.**
+
+- 장치 목록: Windows 기본 `pnputil /enum-devices` (실패 시 내장 WMI `Win32_PnPEntity`만 보조)
+- 리셋: `pnputil /restart-device` (대안: `/disable-device` → `/enable-device`)
+- 위치 정보: 레지스트리 `LocationInformation` (있으면 표시)
+- `Get-PnpDevice` / `PnpDevice` 모듈, `pyusb` 등 외부 패키지 사용 안 함
 
 ---
 

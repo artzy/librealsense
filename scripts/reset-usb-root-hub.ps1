@@ -1,4 +1,5 @@
 # Reset USB Root Hub(s) on Windows (soft USB bus reset without reboot or replug).
+# Uses only Windows built-in pnputil.exe — no Python, no extra PowerShell/Python modules.
 #
 # WARNING: All devices on the affected USB host controller will disconnect briefly
 #          (keyboard, mouse, other USB devices).
@@ -21,6 +22,7 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
+$script:PnPUtil = Join-Path $env:SystemRoot "System32\pnputil.exe"
 
 function Write-Log
 {
@@ -59,20 +61,121 @@ function Ensure-Administrator
     exit
 }
 
+function Invoke-PnPUtil
+{
+    param([Parameter(Mandatory = $true)][string[]]$Arguments)
+
+    if (-not (Test-Path -LiteralPath $script:PnPUtil))
+    {
+        throw "pnputil.exe not found. This script requires Windows 10 or later (no Python/module install)."
+    }
+
+    & $script:PnPUtil @Arguments 2>&1
+}
+
+function ConvertFrom-PnPUtilEnum
+{
+    param([string]$RawOutput)
+
+    $devices = @()
+    $current = $null
+
+    foreach ($line in ($RawOutput -split "`r?`n"))
+    {
+        if ($line -match '^\s*Instance ID:\s*(.+?)\s*$')
+        {
+            if ($current) { $devices += $current }
+            $current = [PSCustomObject]@{
+                InstanceId   = $Matches[1].Trim()
+                FriendlyName = ""
+                Status       = ""
+            }
+        }
+        elseif ($current -and $line -match '^\s*Device Description:\s*(.+?)\s*$')
+        {
+            $current.FriendlyName = $Matches[1].Trim()
+        }
+        elseif ($current -and $line -match '^\s*Status:\s*(.+?)\s*$')
+        {
+            $current.Status = $Matches[1].Trim()
+        }
+    }
+
+    if ($current) { $devices += $current }
+    return $devices
+}
+
+function Test-UsbRootHubInstanceId
+{
+    param([string]$DeviceInstanceId)
+    return (
+        $DeviceInstanceId -like "USB\ROOT_HUB30\*" -or
+        $DeviceInstanceId -like "USB\ROOT_HUB20\*" -or
+        $DeviceInstanceId -like "USB\ROOT_HUB\*"
+    )
+}
+
+function Get-UsbRootHubsFromCim
+{
+    Get-CimInstance -ClassName Win32_PnPEntity -ErrorAction Stop | Where-Object {
+        (Test-UsbRootHubInstanceId -DeviceInstanceId $_.PNPDeviceID) -and
+        ($null -eq $_.Present -or $_.Present -eq $true)
+    } | ForEach-Object {
+        [PSCustomObject]@{
+            InstanceId   = $_.PNPDeviceID
+            FriendlyName = $_.Name
+            Status       = $_.Status
+        }
+    } | Sort-Object InstanceId
+}
+
 function Get-UsbRootHubs
 {
-    Get-PnpDevice -PresentOnly | Where-Object {
-        $_.InstanceId -like "USB\ROOT_HUB30\*" -or
-        $_.InstanceId -like "USB\ROOT_HUB20\*"
-    } | Sort-Object InstanceId
+    $raw = Invoke-PnPUtil -Arguments @("/enum-devices", "/connected", "/class", "USB") | Out-String
+    $hubs = @(ConvertFrom-PnPUtilEnum -RawOutput $raw | Where-Object {
+        Test-UsbRootHubInstanceId -DeviceInstanceId $_.InstanceId
+    } | Sort-Object InstanceId)
+
+    if ($hubs.Count -gt 0) { return $hubs }
+
+    try
+    {
+        $hubs = @(Get-UsbRootHubsFromCim)
+        if ($hubs.Count -gt 0) { return $hubs }
+    }
+    catch
+    {
+    }
+
+    return @()
+}
+
+function Get-PnPUtilDevice
+{
+    param([string]$DeviceInstanceId)
+
+    $raw = Invoke-PnPUtil -Arguments @("/enum-devices", "/instanceid", $DeviceInstanceId) | Out-String
+    $match = @(ConvertFrom-PnPUtilEnum -RawOutput $raw | Where-Object {
+        $_.InstanceId -eq $DeviceInstanceId
+    })
+    if ($match.Count -gt 0) { return $match[0] }
+    return $null
 }
 
 function Get-HubLocationInfo
 {
     param([string]$HubInstanceId)
 
-    $prop = Get-PnpDeviceProperty -InstanceId $HubInstanceId -KeyName "DEVPKEY_Device_LocationInfo" -ErrorAction SilentlyContinue
-    if ($prop -and $prop.Data) { return [string]$prop.Data }
+    $regPath = "HKLM:\SYSTEM\CurrentControlSet\Enum\$HubInstanceId"
+    try
+    {
+        $val = (Get-ItemProperty -LiteralPath $regPath -ErrorAction Stop).LocationInformation
+        if ($val) { return [string]$val }
+    }
+    catch
+    {
+    }
+
     return ""
 }
 
@@ -80,7 +183,7 @@ function Reset-UsbRootHubWithPnPUtil
 {
     param([string]$HubInstanceId)
 
-    $output = pnputil /restart-device $HubInstanceId 2>&1 | Out-String
+    $output = Invoke-PnPUtil -Arguments @("/restart-device", $HubInstanceId) | Out-String
     Write-Log $output.TrimEnd()
 
     if ($output -match "Restarting device:")
@@ -115,13 +218,23 @@ function Reset-UsbRootHubWithDisableEnable
     )
 
     Write-Log "Disabling Root Hub..."
-    Disable-PnpDevice -InstanceId $HubInstanceId -Confirm:$false
+    $disableOut = Invoke-PnPUtil -Arguments @("/disable-device", $HubInstanceId) | Out-String
+    Write-Log $disableOut.TrimEnd()
+    if ($LASTEXITCODE -ne 0)
+    {
+        throw "pnputil /disable-device failed for: $HubInstanceId"
+    }
 
     Write-Log "Waiting ${DelaySeconds}s..."
     Start-Sleep -Seconds $DelaySeconds
 
     Write-Log "Enabling Root Hub..."
-    Enable-PnpDevice -InstanceId $HubInstanceId -Confirm:$false
+    $enableOut = Invoke-PnPUtil -Arguments @("/enable-device", $HubInstanceId) | Out-String
+    Write-Log $enableOut.TrimEnd()
+    if ($LASTEXITCODE -ne 0)
+    {
+        throw "pnputil /enable-device failed for: $HubInstanceId"
+    }
 }
 
 function Reset-UsbRootHub
@@ -132,7 +245,7 @@ function Reset-UsbRootHub
         [string]$ResetMethod
     )
 
-    $hub = Get-PnpDevice -InstanceId $HubInstanceId -ErrorAction SilentlyContinue
+    $hub = Get-PnPUtilDevice -DeviceInstanceId $HubInstanceId
     if (-not $hub)
     {
         throw "Root Hub not found: $HubInstanceId"
@@ -253,7 +366,7 @@ foreach ($hub in $targets)
 if ($ScanAfter)
 {
     Write-Log "Scanning for hardware changes..."
-    $scanOutput = pnputil /scan-devices 2>&1 | Out-String
+    $scanOutput = Invoke-PnPUtil -Arguments @("/scan-devices") | Out-String
     Write-Log $scanOutput.TrimEnd()
 }
 
