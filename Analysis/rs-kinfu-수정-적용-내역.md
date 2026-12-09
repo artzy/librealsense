@@ -178,10 +178,11 @@ KinFu: CPU path (stable ICP; OpenCL ICP fails on many NVIDIA GPUs)
 
 ## 9. 알려진 제한
 
-- PLY 자동 저장: `getCloud()` 의존 → **현재 비활성**
-- 마우스 orbit: `make_view_pose` 제거됨 → `render()`는 **추적 카메라 시점** 기준
-- CPU 경로: 512³ TSDF → **프레임레이트는 OpenCL 대비 낮을 수 있음**
-- `export_to_ply` PLY 헤더 `property float8 x` 형식: 원본 버그 그대로 (표준 PLY 파서 호환 주의)
+- 2026-08-27: OpenCV KinFu 제거. Replas3D CPU TSDF+ICP. 창 종료 시 `kinfu_*.ply` (mm). RecFusion 미사용.
+- 마우스 orbit: `render()`는 추적 카메라 시점.
+- CPU 볼륨 256³. OpenCV 기본 512³보다 거칠다.
+
+상세: [2026-08-27_rs-kinfu_PLY저장.md](./2026-08-27_rs-kinfu_PLY저장.md)
 
 ---
 
