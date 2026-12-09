@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<title>D415 화이트밸런스와 깊이 — 쉬운 설명</title>
+<style>
+  @page { size: A4; margin: 12mm 14mm; }
+  * { box-sizing: border-box; }
+  body {
+    font-family: "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
+    font-size: 10.5pt;
+    line-height: 1.42;
+    color: #1a1a1a;
+    margin: 0;
+  }
+  h1 {
+    font-size: 17pt;
+    margin: 0 0 4pt;
+    letter-spacing: -0.02em;
+  }
+  .meta { color: #555; font-size: 9pt; margin-bottom: 8pt; }
+  h2 {
+    font-size: 12pt;
+    margin: 11pt 0 5pt;
+    padding-bottom: 3pt;
+    border-bottom: 2px solid #1a1a1a;
+  }
+  p { margin: 0 0 6pt; }
+  .lead {
+    background: #f4f6f8;
+    border-left: 5px solid #1a1a1a;
+    padding: 7pt 10pt;
+    margin: 0 0 8pt;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 5pt 0 8pt;
+    font-size: 9.5pt;
+  }
+  th, td {
+    border: 1px solid #ccc;
+    padding: 4pt 6pt;
+    text-align: left;
+    vertical-align: top;
+  }
+  th { background: #1a1a1a; color: #fff; font-weight: 600; }
+  tr:nth-child(even) td { background: #f7f7f7; }
+  .yes { color: #b00020; font-weight: 700; }
+  .no { color: #555; }
+  ol { margin: 6pt 0 0 18pt; padding: 0; }
+  li { margin-bottom: 4pt; }
+  .diagram {
+    display: flex;
+    gap: 10pt;
+    margin: 6pt 0 8pt;
+    align-items: stretch;
+  }
+  .box {
+    flex: 1;
+    border: 1.5px solid #333;
+    border-radius: 6pt;
+    padding: 8pt 10pt;
+    background: #fafafa;
+  }
+  .box h3 {
+    margin: 0 0 6pt;
+    font-size: 11pt;
+    text-align: center;
+  }
+  .node {
+    background: #fff;
+    border: 1px solid #888;
+    border-radius: 4pt;
+    padding: 4pt 6pt;
+    margin: 4pt 0;
+    text-align: center;
+    font-size: 10pt;
+  }
+  .arrow { text-align: center; color: #555; font-size: 10pt; line-height: 1.2; }
+  .note { font-size: 10pt; color: #333; margin-top: 4pt; }
+  .footer {
+    margin-top: 16pt;
+    font-size: 9pt;
+    color: #666;
+    border-top: 1px solid #ddd;
+    padding-top: 6pt;
+  }
+</style>
+</head>
+<body>
+  <h1>D415 화이트밸런스와 깊이 — 쉬운 설명</h1>
+  <p class="meta">날짜: 2026-09-03 · 원본(상세·근거): 2026-09-03_D415_WHITE_BALANCE와_depth.md</p>
+
+  <h2>한 줄</h2>
+  <div class="lead">
+    <p><strong>RGB 카메라의 WHITE_BALANCE는 깊이(Z)를 바꾸지 않는다.</strong></p>
+    <p style="margin:0">이름이 같아서 한 설정처럼 보이지만, D415에는 <strong>색만 만지는 쪽</strong>과 <strong>깊이를 만드는 쪽</strong>이 따로 있다.</p>
+  </div>
+
+  <h2>왜 헷갈리나</h2>
+  <p>D415에는 센서가 세 개다.</p>
+  <table>
+    <thead>
+      <tr><th>센서</th><th>하는 일</th><th>화이트밸런스</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>왼쪽 · 오른쪽</td><td>두 장의 사진을 맞춰 <strong>거리(깊이)</strong>를 계산</td><td>on/off만 (켈빈 없음)</td></tr>
+      <tr><td>세 번째 RGB</td><td><strong>예쁜 색</strong> 사진</td><td>켈빈 숫자 (2800–6500)</td></tr>
+    </tbody>
+  </table>
+  <p>D435는 왼쪽·오른쪽이 흑백이라 “스테레오 화이트밸런스”가 없다. D415만 왼쪽·오른쪽도 <strong>컬러 센서</strong>라서, 깊이 쪽에 AWB 스위치가 하나 더 있다.</p>
+
+  <div class="diagram">
+    <div class="box">
+      <h3>세 번째 RGB</h3>
+      <div class="node">WHITE_BALANCE 켈빈</div>
+      <div class="arrow">↓</div>
+      <div class="node">예쁜 색 사진</div>
+      <p class="note">깊이에 닿지 않는다. 포인트에 색만 칠한다.</p>
+    </div>
+    <div class="box">
+      <h3>왼쪽 · 오른쪽</h3>
+      <div class="node">AWB on/off</div>
+      <div class="arrow">↓</div>
+      <div class="node">스테레오 매칭</div>
+      <div class="arrow">↓　　↘</div>
+      <div class="node">깊이 Z　　·　　왼쪽 IR 컬러</div>
+    </div>
+  </div>
+
+  <h2>무엇이 깊이를 바꾸나</h2>
+  <table>
+    <thead>
+      <tr>
+        <th>이것</th>
+        <th>깊이 Z</th>
+        <th>포인트 색 (RGB 텍스처)</th>
+        <th>왼쪽 IR 색</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>RGB 화이트밸런스 / RGB AWB</td>
+        <td class="no">안 바뀜</td>
+        <td>바뀜</td>
+        <td class="no">안 바뀜</td>
+      </tr>
+      <tr>
+        <td>RGB 노출 · 게인</td>
+        <td class="no">안 바뀜</td>
+        <td>바뀜</td>
+        <td class="no">안 바뀜</td>
+      </tr>
+      <tr>
+        <td>스테레오 노출 · 게인 · 레이저</td>
+        <td class="yes">바뀜</td>
+        <td>밝기만 간접</td>
+        <td>바뀜</td>
+      </tr>
+      <tr>
+        <td>스테레오 AWB (on/off)</td>
+        <td>직접은 아님, 매칭에 살짝 탈 수는 있음</td>
+        <td class="no">안 바뀜</td>
+        <td>바뀜</td>
+      </tr>
+      <tr>
+        <td>Remove IR (색 보정 행렬)</td>
+        <td>Intel: <strong>안 바뀜</strong></td>
+        <td class="no">안 바뀜</td>
+        <td>바뀜 (녹색↓, 점 패턴↓)</td>
+      </tr>
+    </tbody>
+  </table>
+  <p>깊이 품질 1순위는 화이트밸런스가 아니라 <strong>스테레오 노출</strong>이다.</p>
+
+  <h2>앱에서 이렇게 나누면 된다</h2>
+  <table>
+    <thead>
+      <tr><th>목적</th><th>손댈 곳</th><th>손대지 말 곳</th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>스캔 텍스처 색을 고정</td>
+        <td>RGB AWB 끄고 켈빈 고정 (예: 4600)</td>
+        <td>깊이 센서 옵션</td>
+      </tr>
+      <tr>
+        <td>깊이를 안정</td>
+        <td>스테레오 노출 · 레이저 · 프리셋</td>
+        <td>RGB 화이트밸런스</td>
+      </tr>
+      <tr>
+        <td>텍스처를 왼쪽 IR로 씀</td>
+        <td>스테레오 AWB, Remove IR</td>
+        <td>RGB 화이트밸런스 (여기선 무관)</td>
+      </tr>
+    </tbody>
+  </table>
+  <p>Remove IR은 프로젝터를 <strong>끄지 않고</strong> 왼쪽 사진에서 점만 줄인다. 그래서 Intel은 “깊이는 그대로, 색만 바뀐다”고 한다.</p>
+
+  <h2>기억할 문장 세 개</h2>
+  <ol>
+    <li><strong>RGB WHITE_BALANCE = 색온도. 깊이 아님.</strong></li>
+    <li><strong>깊이 = 왼쪽·오른쪽 맞춤. 노출·레이저가 핵심.</strong></li>
+    <li><strong>D415만</strong> 깊이 센서에도 AWB 스위치가 있다. 켈빈 슬라이더는 아니다.</li>
+  </ol>
+
+  <p class="footer">librealsense/Analysis · D415 WHITE_BALANCE와 depth</p>
+</body>
+</html>
